@@ -156,6 +156,19 @@ impl EditorState {
         self.cursor.col = self.cursor.col.min(max_col);
     }
 
+    /// Records the current text and cursor as an undo step.
+    pub fn checkpoint(&mut self) {
+        self.capture();
+    }
+
+    /// Maps a terminal cell to the text position under it, using the layout of the last
+    /// render. Returns `None` when the cell lies outside the editor area.
+    #[cfg(feature = "mouse-support")]
+    #[must_use]
+    pub fn index_at_screen(&self, col: u16, row: u16) -> Option<Index2> {
+        crate::events::mouse::index_at_screen(self, col, row)
+    }
+
     /// Returns the cursor's screen position, computed during the last render.
     ///
     /// This is the absolute position in terminal coordinates where the cursor

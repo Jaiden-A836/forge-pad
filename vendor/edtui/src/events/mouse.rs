@@ -266,3 +266,26 @@ impl MousePosition {
         }
     }
 }
+
+/// Text position under a terminal cell, clamped to the end of the text (one past the last
+/// character of a line, as in insert mode). `None` when outside the editor area.
+pub(crate) fn index_at_screen(state: &EditorState, col: u16, row: u16) -> Option<Index2> {
+    let area = state.view.screen_area;
+    let inside = col >= area.x
+        && col < area.x.saturating_add(area.width)
+        && row >= area.y
+        && row < area.y.saturating_add(area.height);
+    if !inside {
+        return None;
+    }
+    let mouse = MousePosition::new(row.into(), col.into());
+    let pos = mouse_position_to_cursor_position(state, &mouse, state.view.tab_width);
+    let last_row = state.lines.last_row_index();
+    if pos.row > last_row {
+        return Some(Index2::new(last_row, state.lines.len_col(last_row).unwrap_or(0)));
+    }
+    Some(Index2::new(
+        pos.row,
+        pos.col.min(state.lines.len_col(pos.row).unwrap_or(0)),
+    ))
+}

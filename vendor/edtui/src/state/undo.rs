@@ -15,7 +15,7 @@ impl Stack {
     pub(crate) fn new() -> Self {
         Self {
             inner: Vec::new(),
-            max_size: 100,
+            max_size: 300,
         }
     }
 
@@ -52,6 +52,13 @@ impl EditorState {
             cursor: self.cursor,
         };
         self.undo.push(editor_state);
+        // A new edit invalidates anything that could have been redone.
+        self.redo = Stack::new();
+    }
+
+    /// Forgets the most recent undo step so consecutive edits can share one.
+    pub fn drop_last_checkpoint(&mut self) {
+        self.undo.pop();
     }
 
     pub fn undo(&mut self) {
