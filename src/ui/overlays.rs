@@ -176,7 +176,7 @@ fn draw_message(f: &mut Frame, message: &str, area: Rect) {
     let w = area.width.saturating_sub(4).clamp(30, 70);
     let rect = centered(area, w, 7);
     clear_box(f, rect);
-    let block = framed("Cannot open");
+    let block = framed("Error");
     let inner = block.inner(rect);
     f.render_widget(block, rect);
     f.render_widget(

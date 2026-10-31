@@ -69,7 +69,7 @@ impl App {
                     return;
                 }
                 if let Err(e) = self.open_path(&fileio::resolve_user_path(text)) {
-                    self.overlay = Overlay::Message(format!("{e:#}"));
+                    self.fail(format!("{e:#}"));
                 }
             }
             PromptKind::SaveAs => self.submit_save_as(text, after),

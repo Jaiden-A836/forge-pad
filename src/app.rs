@@ -23,6 +23,8 @@ mod input;
 mod line_input;
 pub mod menu;
 mod overlays;
+#[cfg(test)]
+mod tests;
 
 pub use find::Find;
 pub use line_input::LineInput;
@@ -142,6 +144,7 @@ impl App {
         if app.docs.is_empty() {
             app.push_untitled();
         }
+        app.active = 0;
         (app, errors)
     }
 
@@ -167,6 +170,11 @@ impl App {
 
     pub fn error(&mut self, text: impl Into<String>) {
         self.set_status(StatusKind::Error, text);
+    }
+
+    /// Reports a failure that needs to be read in full, such as an I/O error.
+    pub fn fail(&mut self, text: impl Into<String>) {
+        self.overlay = Overlay::Message(text.into());
     }
 
     // ---- documents ----------------------------------------------------------------
@@ -281,7 +289,7 @@ impl App {
             }
             Err(e) => {
                 self.cancel_flow();
-                self.error(format!("{e:#}"));
+                self.fail(format!("{e:#}"));
             }
         }
     }
@@ -293,7 +301,7 @@ impl App {
         }
         let path = fileio::resolve_user_path(text);
         if path.is_dir() {
-            self.error(format!("{} is a directory", path.display()));
+            self.fail(format!("{} is a directory", path.display()));
             return;
         }
         let same = std::fs::canonicalize(&path).ok() == self.doc().path.clone();
@@ -320,7 +328,7 @@ impl App {
             }
             Err(e) => {
                 self.cancel_flow();
-                self.error(format!("{e:#}"));
+                self.fail(format!("{e:#}"));
             }
         }
     }

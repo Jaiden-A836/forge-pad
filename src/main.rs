@@ -43,8 +43,8 @@ fn run(args: Args) -> anyhow::Result<()> {
     let mouse = cfg.editor.mouse && !args.no_mouse;
     let (mut app, open_errors) = App::new(cfg, &args.files, Clipboard::new());
     startup_errors.extend(open_errors);
-    if let Some(first) = startup_errors.first() {
-        app.error(first.clone());
+    if !startup_errors.is_empty() {
+        app.fail(startup_errors.join("\n\n"));
     }
     let (mut terminal, _guard) = terminal::start(mouse)?;
     app.run(&mut terminal)

@@ -82,16 +82,23 @@ impl Document {
                 return true;
             }
             KeyCode::Char(_) | KeyCode::Enter | KeyCode::Tab if !modified => {
+                let text = match key.code {
+                    KeyCode::Char(c) => c.to_string(),
+                    KeyCode::Enter => "\n".to_owned(),
+                    _ => "\t".to_owned(),
+                };
                 let replaced = self.delete_selection();
                 let continuing = !replaced
                     && typed.is_some()
                     && previous_run.is_some_and(|p| !p.is_whitespace());
-                self.feed(handler, key);
-                if replaced || continuing {
-                    self.editor.drop_last_checkpoint();
+                if !replaced && !continuing {
+                    self.editor.checkpoint();
                 }
+                let at = self.editor.cursor;
+                self.editor.cursor = text_ops::insert(&mut self.editor.lines, at, &text);
                 self.typing_run = typed;
-                self.refresh_modified();
+                // Typing never rehashes the text, so it stays instant on very large files.
+                self.modified = true;
                 return true;
             }
             _ => self.anchor = None,

@@ -24,6 +24,8 @@ pub struct Document {
     pub bom: bool,
     pub line_ending: LineEnding,
     pub trailing_newline: bool,
+    /// The file was empty when opened; it gets a final newline once text is added.
+    empty_origin: bool,
     pub modified: bool,
     /// Text of the last load/save, as a cheap fingerprint, to detect "back to saved".
     saved_fingerprint: u64,
@@ -68,6 +70,7 @@ impl Document {
             bom: false,
             line_ending: default_line_ending(),
             trailing_newline: true,
+            empty_origin: false,
             modified: false,
             saved_fingerprint: fp,
             disk_mtime: None,
@@ -111,6 +114,7 @@ impl Document {
             bom: decoded.bom,
             line_ending: decoded.line_ending,
             trailing_newline: decoded.trailing_newline,
+            empty_origin: file.bytes.is_empty(),
             modified: false,
             saved_fingerprint: fp,
             disk_mtime: file.modified,
@@ -161,12 +165,14 @@ impl Document {
     }
 
     fn encode(&self) -> Result<Vec<u8>, encoding::Unmappable> {
+        let text = self.text();
+        let trailing_newline = self.trailing_newline || (self.empty_origin && !text.is_empty());
         encoding::encode(
-            &self.text(),
+            &text,
             self.encoding,
             self.bom,
             self.line_ending,
-            self.trailing_newline,
+            trailing_newline,
         )
     }
 
@@ -403,6 +409,20 @@ mod tests {
         assert_eq!(doc.text(), "");
         doc.undo();
         assert_eq!(doc.text(), "bye world");
+    }
+
+    #[test]
+    fn empty_file_stays_empty_until_text_is_added() {
+        let d = temp("empty");
+        let f = d.join("e.txt");
+        fs::write(&f, "").unwrap();
+        let mut doc = Document::open(&f).unwrap();
+        doc.save().unwrap();
+        assert_eq!(fs::read(&f).unwrap(), b"");
+        doc.insert_text("a");
+        doc.save().unwrap();
+        assert_eq!(fs::read(&f).unwrap(), b"a\n");
+        fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

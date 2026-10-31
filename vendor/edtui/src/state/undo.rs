@@ -56,11 +56,6 @@ impl EditorState {
         self.redo = Stack::new();
     }
 
-    /// Forgets the most recent undo step so consecutive edits can share one.
-    pub fn drop_last_checkpoint(&mut self) {
-        self.undo.pop();
-    }
-
     pub fn undo(&mut self) {
         if let Some(prev) = self.undo.pop() {
             let current = UndoState {

@@ -52,6 +52,9 @@ pub fn write_atomic(target: &Path, bytes: &[u8]) -> Result<()> {
         .and_then(|n| n.to_str())
         .context("path has no file name")?;
     let tmp = dir.join(format!(".{name}.forge-tmp-{}", std::process::id()));
+    if fs::metadata(&target).is_ok_and(|m| m.permissions().readonly()) {
+        bail!("{} is read-only", target.display());
+    }
     let result = (|| -> Result<()> {
         let mut f =
             fs::File::create(&tmp).with_context(|| format!("cannot write in {}", dir.display()))?;
@@ -148,6 +151,22 @@ mod tests {
         write_atomic(&f, b"two").unwrap();
         assert_eq!(fs::read(&f).unwrap(), b"two");
         assert_eq!(fs::read_dir(&d).unwrap().count(), 1);
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn read_only_files_are_not_replaced() {
+        let d = temp_dir("readonly");
+        let f = d.join("ro.txt");
+        fs::write(&f, "keep").unwrap();
+        let mut perms = fs::metadata(&f).unwrap().permissions();
+        perms.set_readonly(true);
+        fs::set_permissions(&f, perms.clone()).unwrap();
+        assert!(write_atomic(&f, b"new").is_err());
+        assert_eq!(fs::read(&f).unwrap(), b"keep");
+        #[allow(clippy::permissions_set_readonly_false)]
+        perms.set_readonly(false);
+        fs::set_permissions(&f, perms).unwrap();
         fs::remove_dir_all(&d).unwrap();
     }
 
