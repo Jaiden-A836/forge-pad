@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-notes-rs is built on code adapted from the following upstream projects, each
+forge-pad is built on code adapted from the following upstream projects, each
 MIT-licensed. Their original license texts are reproduced below as required.
 
 ## tnotes
@@ -9,8 +9,8 @@ MIT-licensed. Their original license texts are reproduced below as required.
 - Commit: 0c403a84269eeb53e762a18f04e5c28c6e29d669
 - License: MIT, Copyright (c) 2026 0x1ocean
 
-notes-rs's `src/`, `vendor/edtui/`, and `tests/` originate from this project
-and were adapted (renamed, rebranded, restructured) for notes-rs.
+forge-pad's `src/`, `vendor/edtui/`, and `tests/` originate from this project
+and were adapted (renamed, rebranded, restructured) for forge-pad.
 
 ```
 MIT License

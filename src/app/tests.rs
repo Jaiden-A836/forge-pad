@@ -57,6 +57,7 @@ fn new_document_edit_save_as_and_reopen() {
     app.overlay = Overlay::Prompt(Prompt {
         kind: PromptKind::SaveAs,
         input: LineInput::with_text(target.display().to_string()),
+        fresh: false,
         after: After::Nothing,
     });
     key(&mut app, KeyCode::Enter);
@@ -358,4 +359,16 @@ fn rendering_does_not_panic_at_any_size() {
     app.open_prompt(PromptKind::Open, After::Nothing);
     let mut t = Terminal::new(TestBackend::new(40, 10)).unwrap();
     t.draw(|f| crate::ui::draw(f, &mut app)).unwrap();
+}
+
+#[test]
+fn typing_a_root_path_replaces_the_open_prefill() {
+    let mut app = app_with(&[]);
+    app.open_prompt(PromptKind::Open, After::Nothing);
+    key(&mut app, KeyCode::Char('/'));
+    key(&mut app, KeyCode::Char('x'));
+    let Overlay::Prompt(p) = &app.overlay else {
+        panic!("prompt closed");
+    };
+    assert_eq!(p.input.text, "/x");
 }

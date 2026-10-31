@@ -109,6 +109,7 @@ pub fn adapt(p: Palette, mode: ColorMode) -> Palette {
             text_primary: downgrade(p.text_primary, mode),
             muted: downgrade(p.muted, mode),
             accent: downgrade(p.accent, mode),
+            rust: downgrade(p.rust, mode),
             ok: downgrade(p.ok, mode),
             warn: downgrade(p.warn, mode),
             err: downgrade(p.err, mode),
@@ -121,6 +122,7 @@ pub fn adapt(p: Palette, mode: ColorMode) -> Palette {
             text_primary: Color::White,
             muted: Color::Gray,
             accent: Color::Yellow,
+            rust: Color::Red,
             ok: Color::Green,
             warn: Color::Yellow,
             err: Color::Red,
@@ -133,6 +135,7 @@ pub fn adapt(p: Palette, mode: ColorMode) -> Palette {
             text_primary: Color::Reset,
             muted: Color::Reset,
             accent: Color::Reset,
+            rust: Color::Reset,
             ok: Color::Reset,
             warn: Color::Reset,
             err: Color::Reset,
@@ -168,6 +171,8 @@ pub struct Palette {
     pub muted: Color,
     /// Primary accent (burnt orange) — focus, selection, headings.
     pub accent: Color,
+    /// Secondary accent (rust red) — unsaved-change markers and separators.
+    pub rust: Color,
     pub ok: Color,
     pub warn: Color,
     pub err: Color,
@@ -183,6 +188,7 @@ impl Default for Palette {
             text_primary: Color::Rgb(0xE5, 0xE8, 0xEE),
             muted: Color::Rgb(0x8F, 0x9C, 0xAC),
             accent: Color::Rgb(0xD9, 0x78, 0x39),
+            rust: Color::Rgb(0xA9, 0x4E, 0x3B),
             ok: Color::Rgb(0x79, 0xB8, 0x9B),
             warn: Color::Rgb(0xD5, 0xA1, 0x5F),
             err: Color::Rgb(0xD1, 0x7B, 0x70),
@@ -223,6 +229,9 @@ pub fn muted() -> Color {
 }
 pub fn accent() -> Color {
     get().accent
+}
+pub fn rust() -> Color {
+    get().rust
 }
 pub fn warn() -> Color {
     get().warn

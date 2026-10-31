@@ -64,6 +64,8 @@ pub struct Prompt {
     pub kind: PromptKind,
     pub input: LineInput,
     pub after: After,
+    /// Prefilled text not yet edited; typing a root path (`/`, `~`) replaces it.
+    pub fresh: bool,
 }
 
 pub enum Confirm {

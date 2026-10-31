@@ -31,6 +31,7 @@ impl App {
             kind,
             input: LineInput::with_text(initial),
             after,
+            fresh: kind != PromptKind::GotoLine,
         });
     }
 
@@ -56,6 +57,13 @@ impl App {
                 }
             }
             _ => {
+                let was_fresh = std::mem::take(&mut prompt.fresh);
+                if was_fresh
+                    && let KeyCode::Char('/' | '~' | '\\') = key.code
+                    && !key.modifiers.contains(KeyModifiers::CONTROL)
+                {
+                    prompt.input.set(String::new());
+                }
                 prompt.input.handle_key(key);
             }
         }

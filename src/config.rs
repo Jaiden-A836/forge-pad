@@ -65,6 +65,8 @@ struct RawTheme {
     #[serde(skip_serializing_if = "Option::is_none")]
     accent: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    rust: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     warn: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     err: Option<String>,
@@ -91,6 +93,7 @@ impl RawTheme {
             &self.text_primary,
             &self.muted,
             &self.accent,
+            &self.rust,
             &self.warn,
             &self.err,
             &self.ok,
@@ -109,6 +112,7 @@ impl RawTheme {
             text_primary: color(&self.text_primary, d.text_primary)?,
             muted: color(&self.muted, d.muted)?,
             accent: color(&self.accent, d.accent)?,
+            rust: color(&self.rust, d.rust)?,
             warn: color(&self.warn, d.warn)?,
             err: color(&self.err, d.err)?,
             ok: color(&self.ok, d.ok)?,

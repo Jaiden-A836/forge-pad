@@ -65,9 +65,8 @@ pub(super) fn draw_tabs(f: &mut Frame, app: &mut App, area: Rect) {
     let mut x = area.x;
     let mut spans = Vec::new();
     for (i, doc) in app.docs.iter().enumerate() {
-        let marker = if doc.modified { "● " } else { "" };
-        let label = fit(&format!(" {marker}{} ", doc.title()), 28);
-        let w = label.chars().count() as u16;
+        let label = fit(&format!(" {} ", doc.title()), 26);
+        let w = label.chars().count() as u16 + 2;
         if x + w > area.right() {
             break;
         }
@@ -76,6 +75,8 @@ pub(super) fn draw_tabs(f: &mut Frame, app: &mut App, area: Rect) {
         } else {
             Style::new().fg(muted())
         };
+        let dot = if doc.modified { "● " } else { "  " };
+        spans.push(Span::styled(dot, style.fg(crate::theme::rust())));
         spans.push(Span::styled(label, style));
         app.hits.tabs.push(Rect::new(x, area.y, w, 1));
         x += w;

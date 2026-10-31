@@ -2,8 +2,9 @@
 
 use edtui::{EditorTheme, EditorView, Highlight, Index2, LineNumbers};
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::{Alignment, Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
+use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Widget};
 
 use crate::app::{App, Overlay, StatusKind};
@@ -109,6 +110,13 @@ fn draw_editor(f: &mut Frame, app: &mut App, area: Rect) {
         .line_numbers(numbers)
         .theme(theme)
         .render(area, f.buffer_mut());
+    if doc.path.is_none()
+        && !doc.modified
+        && doc.editor.lines.len() == 1
+        && doc.editor.lines.len_col(0).unwrap_or(0) == 0
+    {
+        draw_empty_hint(f, area);
+    }
     if cursor_free
         && let Some(pos) = doc.editor.cursor_screen_position()
         && area.contains(pos)
@@ -139,4 +147,30 @@ pub(crate) fn centered(area: Rect, w: u16, h: u16) -> Rect {
 pub(crate) fn clear_box(f: &mut Frame, rect: Rect) {
     f.render_widget(Clear, rect);
     f.render_widget(Block::new().style(bar_style()), rect);
+}
+
+/// Quiet orientation text shown over a blank, unsaved document.
+fn draw_empty_hint(f: &mut Frame, area: Rect) {
+    const LINES: [(&str, &str); 3] = [
+        ("Start typing", ""),
+        ("Ctrl+O", "open a file"),
+        ("Ctrl+S", "save"),
+    ];
+    let rows = LINES.len() as u16;
+    if area.height < rows + 2 || area.width < 30 {
+        return;
+    }
+    let top = area.y + (area.height - rows) / 2;
+    for (i, (key, label)) in LINES.iter().enumerate() {
+        let line = if label.is_empty() {
+            Line::from(Span::styled(*key, Style::new().fg(muted())))
+        } else {
+            Line::from(vec![
+                Span::styled(*key, Style::new().fg(accent()).add_modifier(Modifier::BOLD)),
+                Span::styled(format!("  {label}"), Style::new().fg(muted())),
+            ])
+        };
+        let r = Rect::new(area.x, top + i as u16, area.width, 1);
+        f.render_widget(Paragraph::new(line).alignment(Alignment::Center), r);
+    }
 }
