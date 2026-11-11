@@ -70,6 +70,7 @@ pub(super) fn draw_menu_bar(f: &mut Frame, app: &mut App, area: Rect) {
 
 pub(super) fn draw_tabs(f: &mut Frame, app: &mut App, area: Rect) {
     f.render_widget(Block::new().style(Style::new().bg(surface())), area);
+    app.hits.tabs_bar = area;
     let dim_s = Style::new().fg(muted()).bg(surface());
     let plus = " + ";
     let width = area.width as usize;
@@ -146,7 +147,9 @@ pub(super) fn draw_tabs(f: &mut Frame, app: &mut App, area: Rect) {
     let mut spans: Vec<Span> = Vec::new();
     let mut x = area.x;
     if start > 0 {
-        spans.push(Span::styled("‹", dim_s));
+        let chev = "‹";
+        spans.push(Span::styled(chev, soft_chip_style()));
+        app.hits.tab_overflow_left = Some((start - 1, Rect::new(x, area.y, 1, 1)));
         x += 1;
     }
     for (i, (item, w)) in items.into_iter().enumerate() {
@@ -167,7 +170,9 @@ pub(super) fn draw_tabs(f: &mut Frame, app: &mut App, area: Rect) {
         x += w as u16;
     }
     if end + 1 < n {
-        spans.push(Span::styled("›", dim_s));
+        let chev = "›";
+        spans.push(Span::styled(chev, soft_chip_style()));
+        app.hits.tab_overflow_right = Some((end + 1, Rect::new(x, area.y, 1, 1)));
         x += 1;
     }
     let used = (x - area.x) as usize;

@@ -1,6 +1,8 @@
 //! Routing of key, paste and mouse events.
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use ratatui::layout::Position;
 
 use super::menu::MENUS;
@@ -59,6 +61,26 @@ impl App {
                 }
             }
             MouseEventKind::Up(MouseButton::Left) => self.doc_mut().mouse_release(),
+            // Horizontal scroll (trackpad / tilt wheel) over the tab strip.
+            MouseEventKind::ScrollRight if self.hits.tabs_bar.contains(pos) => {
+                self.scroll_tabs(1);
+            }
+            MouseEventKind::ScrollLeft if self.hits.tabs_bar.contains(pos) => {
+                self.scroll_tabs(-1);
+            }
+            // Shift+vertical wheel is the usual mouse stand-in for horizontal scroll.
+            MouseEventKind::ScrollDown
+                if self.hits.tabs_bar.contains(pos)
+                    && m.modifiers.contains(KeyModifiers::SHIFT) =>
+            {
+                self.scroll_tabs(1);
+            }
+            MouseEventKind::ScrollUp
+                if self.hits.tabs_bar.contains(pos)
+                    && m.modifiers.contains(KeyModifiers::SHIFT) =>
+            {
+                self.scroll_tabs(-1);
+            }
             MouseEventKind::ScrollDown if self.hits.editor.contains(pos) => {
                 self.doc_mut().wheel(true);
             }
@@ -66,6 +88,21 @@ impl App {
                 self.doc_mut().wheel(false);
             }
             _ => {}
+        }
+    }
+
+    /// Horizontal scroll over the tab strip: overflow jump when clipped, else prev/next.
+    fn scroll_tabs(&mut self, dir: isize) {
+        if dir > 0 {
+            if let Some((i, _)) = self.hits.tab_overflow_right {
+                self.switch_to(i);
+            } else if !self.docs.is_empty() {
+                self.switch_to((self.active + 1) % self.docs.len());
+            }
+        } else if let Some((i, _)) = self.hits.tab_overflow_left {
+            self.switch_to(i);
+        } else if !self.docs.is_empty() {
+            self.switch_to((self.active + self.docs.len() - 1) % self.docs.len());
         }
     }
 
@@ -81,6 +118,18 @@ impl App {
         }
         if !self.hits.tab_new.is_empty() && self.hits.tab_new.contains(pos) {
             self.run_command(Command::New);
+            return;
+        }
+        if let Some(&(i, r)) = self.hits.tab_overflow_left.as_ref()
+            && r.contains(pos)
+        {
+            self.switch_to(i);
+            return;
+        }
+        if let Some(&(i, r)) = self.hits.tab_overflow_right.as_ref()
+            && r.contains(pos)
+        {
+            self.switch_to(i);
             return;
         }
         if let Some(&(i, _)) = self.hits.tabs.iter().find(|(_, r)| r.contains(pos)) {

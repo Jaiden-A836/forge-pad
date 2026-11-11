@@ -102,6 +102,11 @@ pub struct Hits {
     pub tabs: Vec<(usize, Rect)>,
     pub tab_close: Rect,
     pub tab_new: Rect,
+    /// Overflow chevrons: `(document index to activate, hit rect)`.
+    pub tab_overflow_left: Option<(usize, Rect)>,
+    pub tab_overflow_right: Option<(usize, Rect)>,
+    /// Full tab strip (for hover wheel scrolling).
+    pub tabs_bar: Rect,
     pub editor: Rect,
     pub find_bar: Rect,
     pub find_case: Rect,
