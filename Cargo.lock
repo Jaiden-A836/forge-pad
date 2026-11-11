@@ -716,11 +716,19 @@ dependencies = [
  "dirs",
  "edtui-tnotes",
  "encoding_rs",
+ "forge-tui",
  "libc",
  "ratatui",
  "serde",
  "signal-hook",
  "toml",
+]
+
+[[package]]
+name = "forge-tui"
+version = "0.1.0"
+dependencies = [
+ "ratatui",
 ]
 
 [[package]]

@@ -115,10 +115,14 @@ impl RawTheme {
             text_primary: color(&self.text_primary, d.text_primary)?,
             muted: color(&self.muted, d.muted)?,
             accent: color(&self.accent, d.accent)?,
-            rust: color(&self.rust, d.rust)?,
+            accent2: color(&self.rust, d.accent2)?,
             warn: color(&self.warn, d.warn)?,
             err: color(&self.err, d.err)?,
             ok: color(&self.ok, d.ok)?,
+            code: d.code,
+            tag: d.tag,
+            link: d.link,
+            exec: d.exec,
         })
     }
 }
