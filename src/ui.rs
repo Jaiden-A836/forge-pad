@@ -5,13 +5,14 @@ use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Clear, Paragraph, Widget};
+use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph, Widget};
 
 use crate::app::{App, Overlay, StatusKind};
 use crate::highlight::Language;
 use crate::search;
 use crate::theme::{
-    accent, background, err, highlight_mod, muted, ok, surface, surface_raised, text_primary,
+    accent, background, border, emphasis_style, err, highlight_mod, muted, ok, surface,
+    surface_raised, text_primary,
 };
 
 mod chrome;
@@ -26,16 +27,38 @@ pub(crate) fn bar_style() -> Style {
     Style::new().fg(text_primary()).bg(surface())
 }
 
+pub(crate) fn dim_style() -> Style {
+    Style::new().fg(muted()).bg(surface())
+}
+
 pub(crate) fn selected_style() -> Style {
     Style::new()
-        .fg(accent())
+        .fg(text_primary())
         .bg(surface_raised())
         .add_modifier(highlight_mod() | Modifier::BOLD)
 }
 
+pub(crate) fn marker_style() -> Style {
+    Style::new().fg(accent()).bg(surface_raised())
+}
+
+pub(crate) fn chip_style() -> Style {
+    Style::new()
+        .fg(background())
+        .bg(accent())
+        .add_modifier(Modifier::BOLD)
+}
+
+pub(crate) fn soft_chip_style() -> Style {
+    Style::new().fg(accent()).bg(surface_raised())
+}
+
 pub fn draw(f: &mut Frame, app: &mut App) {
     let area = f.area();
-    f.render_widget(Block::new().style(Style::new().bg(background())), area);
+    f.render_widget(
+        Block::new().style(Style::new().bg(background()).fg(text_primary())),
+        area,
+    );
     app.hits = Default::default();
     if area.width < MIN_WIDTH || area.height < MIN_HEIGHT {
         let msg = Paragraph::new("Terminal too small").style(Style::new().fg(muted()));
@@ -60,7 +83,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         chrome::draw_find(f, app, find);
     }
     chrome::draw_status(f, app, status);
-    chrome::draw_hints(f, hints);
+    chrome::draw_hints(f, app, hints);
     overlays::draw(f, app, area);
 }
 
@@ -108,6 +131,7 @@ fn draw_editor(f: &mut Frame, app: &mut App, area: Rect) {
                 .fg(text_primary())
                 .add_modifier(highlight_mod()),
         )
+        .cursor_style(emphasis_style())
         .line_numbers_style(Style::new().fg(muted()).bg(background()))
         .hide_cursor()
         .hide_status_line();
@@ -157,12 +181,62 @@ pub(crate) fn clear_box(f: &mut Frame, rect: Rect) {
     f.render_widget(Block::new().style(bar_style()), rect);
 }
 
+/// Dim the area behind a modal so focus stays on the dialog.
+pub(crate) fn dim_backdrop(f: &mut Frame, area: Rect) {
+    f.render_widget(
+        Block::new().style(
+            Style::new()
+                .fg(muted())
+                .bg(background())
+                .add_modifier(Modifier::DIM),
+        ),
+        area,
+    );
+}
+
+pub(crate) fn overlay_block(title: &str, bottom: &str) -> Block<'static> {
+    Block::new()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::new().fg(accent()))
+        .style(bar_style())
+        .title(Span::styled(format!(" {title} "), Style::new().fg(muted())))
+        .title_bottom(
+            Line::from(Span::styled(
+                format!(" {bottom} "),
+                Style::new().fg(muted()),
+            ))
+            .centered(),
+        )
+}
+
+pub(crate) fn danger_block(title: &str) -> Block<'static> {
+    Block::new()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::new().fg(err()))
+        .style(bar_style())
+        .title(Span::styled(
+            format!(" {title} "),
+            Style::new().fg(err()).add_modifier(Modifier::BOLD),
+        ))
+}
+
+pub(crate) fn menu_block() -> Block<'static> {
+    Block::new()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::new().fg(border()))
+        .style(bar_style())
+}
+
 /// Quiet orientation text shown over a blank, unsaved document.
 fn draw_empty_hint(f: &mut Frame, area: Rect) {
-    const LINES: [(&str, &str); 3] = [
+    const LINES: [(&str, &str); 4] = [
         ("Start typing", ""),
         ("Ctrl+O", "open a file"),
         ("Ctrl+S", "save"),
+        ("Click +", "new tab"),
     ];
     let rows = LINES.len() as u16;
     if area.height < rows + 2 || area.width < 30 {

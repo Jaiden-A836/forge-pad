@@ -69,7 +69,7 @@ impl App {
         }
     }
 
-    fn submit_prompt(&mut self, kind: PromptKind, text: &str, after: After) {
+    pub(super) fn submit_prompt(&mut self, kind: PromptKind, text: &str, after: After) {
         match kind {
             PromptKind::Open => {
                 let text = text.trim();

@@ -2,7 +2,7 @@
 
 use std::sync::OnceLock;
 
-use ratatui::style::{Color, Modifier};
+use ratatui::style::{Color, Modifier, Style};
 
 /// Color capability of the attached terminal, detected conservatively from environment
 /// variables (never assumed from `TERM` alone, never forced when unsupported).
@@ -155,6 +155,16 @@ pub fn highlight_mod() -> Modifier {
     }
 }
 
+/// Strong inverted emphasis (drawn cursor / primary chip). Accent-on-background normally;
+/// reverse video under [`ColorMode::NoColor`].
+pub fn emphasis_style() -> Style {
+    if mode() == ColorMode::NoColor {
+        Style::new().add_modifier(Modifier::REVERSED)
+    } else {
+        Style::new().fg(background()).bg(accent())
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Palette {
     /// Base app background (graphite).
@@ -186,7 +196,7 @@ impl Default for Palette {
             surface_raised: Color::Rgb(0x34, 0x3B, 0x46),
             border: Color::Rgb(0x48, 0x51, 0x5D),
             text_primary: Color::Rgb(0xE5, 0xE8, 0xEE),
-            muted: Color::Rgb(0x8F, 0x9C, 0xAC),
+            muted: Color::Rgb(0xA5, 0xAD, 0xB9),
             accent: Color::Rgb(0xD9, 0x78, 0x39),
             rust: Color::Rgb(0xA9, 0x4E, 0x3B),
             ok: Color::Rgb(0x79, 0xB8, 0x9B),

@@ -4,8 +4,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, Mous
 use ratatui::layout::Position;
 
 use super::menu::MENUS;
-use super::{App, MenuState, Overlay};
-use crate::keymap::command_for;
+use super::{After, App, Confirm, MenuState, Overlay};
+use crate::keymap::{Command, command_for};
 
 impl App {
     pub fn on_key(&mut self, key: KeyEvent) {
@@ -46,14 +46,16 @@ impl App {
         match self.overlay {
             Overlay::Menu(_) => return self.menu_mouse(m, pos),
             Overlay::None => {}
-            _ => return,
+            _ => return self.overlay_mouse(m, pos),
         }
         match m.kind {
             MouseEventKind::Down(MouseButton::Left) => self.left_press(pos),
             MouseEventKind::Drag(MouseButton::Left) => {
-                self.doc_mut().mouse_drag(m.column, m.row);
-                if self.doc().live {
-                    self.doc_mut().refresh_highlights();
+                if self.hits.editor.contains(pos) {
+                    self.doc_mut().mouse_drag(m.column, m.row);
+                    if self.doc().live {
+                        self.doc_mut().refresh_highlights();
+                    }
                 }
             }
             MouseEventKind::Up(MouseButton::Left) => self.doc_mut().mouse_release(),
@@ -68,12 +70,32 @@ impl App {
     }
 
     fn left_press(&mut self, pos: Position) {
+        // Priority: chrome controls before editor so clicks on bars don't move the caret.
         if let Some(i) = self.hits.menu_titles.iter().position(|r| r.contains(pos)) {
             self.open_menu(i);
             return;
         }
-        if let Some(i) = self.hits.tabs.iter().position(|r| r.contains(pos)) {
+        if !self.hits.tab_close.is_empty() && self.hits.tab_close.contains(pos) {
+            self.close_document(self.active);
+            return;
+        }
+        if !self.hits.tab_new.is_empty() && self.hits.tab_new.contains(pos) {
+            self.run_command(Command::New);
+            return;
+        }
+        if let Some(&(i, _)) = self.hits.tabs.iter().find(|(_, r)| r.contains(pos)) {
             self.switch_to(i);
+            return;
+        }
+        if self.find.open && self.find_mouse(pos) {
+            return;
+        }
+        if !self.hits.status_rich.is_empty() && self.hits.status_rich.contains(pos) {
+            self.toggle_rich();
+            return;
+        }
+        if let Some(&(cmd, _)) = self.hits.hints.iter().find(|(_, r)| r.contains(pos)) {
+            self.run_command(cmd);
             return;
         }
         if !self.hits.editor.contains(pos) {
@@ -96,23 +118,107 @@ impl App {
         }
     }
 
+    fn find_mouse(&mut self, pos: Position) -> bool {
+        if !self.hits.find_close.is_empty() && self.hits.find_close.contains(pos) {
+            self.close_find();
+            return true;
+        }
+        if !self.hits.find_case.is_empty() && self.hits.find_case.contains(pos) {
+            self.find.case_sensitive = !self.find.case_sensitive;
+            let on = self.find.case_sensitive;
+            self.info(if on {
+                "Match case: on"
+            } else {
+                "Match case: off"
+            });
+            self.find_update();
+            return true;
+        }
+        if !self.hits.find_prev.is_empty() && self.hits.find_prev.contains(pos) {
+            self.find_step(false);
+            return true;
+        }
+        if !self.hits.find_next.is_empty() && self.hits.find_next.contains(pos) {
+            self.find_step(true);
+            return true;
+        }
+        if !self.hits.find_bar.is_empty() && self.hits.find_bar.contains(pos) {
+            self.find.focused = true;
+            return true;
+        }
+        false
+    }
+
     fn menu_mouse(&mut self, m: MouseEvent, pos: Position) {
+        match m.kind {
+            MouseEventKind::Moved => {
+                if let Some(i) = self.hits.menu_items.iter().position(|r| r.contains(pos))
+                    && let Overlay::Menu(state) = &mut self.overlay
+                {
+                    state.item = i;
+                }
+            }
+            MouseEventKind::Down(MouseButton::Left) => {
+                if let Some(i) = self.hits.menu_titles.iter().position(|r| r.contains(pos)) {
+                    self.overlay = Overlay::Menu(MenuState { top: i, item: 0 });
+                    return;
+                }
+                if let Some(i) = self.hits.menu_items.iter().position(|r| r.contains(pos)) {
+                    let Overlay::Menu(state) = self.overlay else {
+                        return;
+                    };
+                    let command = MENUS[state.top].items[i].command;
+                    self.overlay = Overlay::None;
+                    self.run_command(command);
+                    return;
+                }
+                self.overlay = Overlay::None;
+            }
+            _ => {}
+        }
+    }
+
+    fn overlay_mouse(&mut self, m: MouseEvent, pos: Position) {
         if !matches!(m.kind, MouseEventKind::Down(MouseButton::Left)) {
             return;
         }
-        if let Some(i) = self.hits.menu_titles.iter().position(|r| r.contains(pos)) {
-            self.overlay = Overlay::Menu(MenuState { top: i, item: 0 });
+        if let Some(&(id, _)) = self.hits.overlay_rows.iter().find(|(_, r)| r.contains(pos)) {
+            self.overlay_click(id);
             return;
         }
-        if let Some(i) = self.hits.menu_items.iter().position(|r| r.contains(pos)) {
-            let Overlay::Menu(state) = self.overlay else {
-                return;
-            };
-            let command = MENUS[state.top].items[i].command;
-            self.overlay = Overlay::None;
-            self.run_command(command);
-            return;
+        // Click outside dismisses help/message and cancels prompts/confirms.
+        if !self.hits.overlay.contains(pos) {
+            match self.overlay {
+                Overlay::Help | Overlay::Message(_) => self.overlay = Overlay::None,
+                Overlay::Prompt(_) | Overlay::Confirm(_) => self.cancel_flow(),
+                _ => {}
+            }
         }
-        self.overlay = Overlay::None;
+    }
+
+    fn overlay_click(&mut self, id: u8) {
+        match std::mem::replace(&mut self.overlay, Overlay::None) {
+            Overlay::Help | Overlay::Message(_) => {}
+            Overlay::Prompt(p) => match id {
+                0 => {
+                    let text = p.input.text.clone();
+                    self.submit_prompt(p.kind, &text, p.after);
+                }
+                _ => self.cancel_flow(),
+            },
+            Overlay::Confirm(confirm) => match (confirm, id) {
+                (Confirm::Unsaved { after }, 0) => self.save_active(after),
+                (Confirm::Unsaved { after }, 1) => {
+                    if after == After::Quit {
+                        self.doc_mut().quit_discard = true;
+                    }
+                    self.finish(after);
+                }
+                (Confirm::Overwrite { path, after }, 0) => self.save_as(&path, after),
+                (Confirm::ChangedOnDisk { after }, 0) => self.write_active(after),
+                _ => self.cancel_flow(),
+            },
+            other => self.overlay = other,
+        }
     }
 }

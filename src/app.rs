@@ -98,8 +98,21 @@ pub struct Hits {
     pub menu_titles: Vec<Rect>,
     pub menu_items: Vec<Rect>,
     pub dropdown: Rect,
-    pub tabs: Vec<Rect>,
+    /// Visible tabs as `(document index, body rect)` — close `×` is separate.
+    pub tabs: Vec<(usize, Rect)>,
+    pub tab_close: Rect,
+    pub tab_new: Rect,
     pub editor: Rect,
+    pub find_bar: Rect,
+    pub find_case: Rect,
+    pub find_prev: Rect,
+    pub find_next: Rect,
+    pub find_close: Rect,
+    pub status_rich: Rect,
+    pub hints: Vec<(crate::keymap::Command, Rect)>,
+    pub overlay: Rect,
+    /// Overlay footer/action rows: `(id, rect)`.
+    pub overlay_rows: Vec<(u8, Rect)>,
 }
 
 pub struct App {
@@ -247,6 +260,15 @@ impl App {
         } else {
             self.remove_active();
         }
+    }
+
+    /// Activates `index` then closes it (used by the tab `×` control).
+    pub fn close_document(&mut self, index: usize) {
+        if index >= self.docs.len() {
+            return;
+        }
+        self.switch_to(index);
+        self.close_active();
     }
 
     /// Asks about each document with unsaved changes in turn, then quits.
