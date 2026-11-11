@@ -3,6 +3,33 @@
 
 use edtui::{Index2, Lines, RowIndex};
 
+/// Normalize text from the system clipboard or bracketed paste.
+///
+/// Keeps `\n` and `\t`, maps `\r\n` / `\r` / Unicode line separators to `\n`,
+/// strips a leading BOM, and drops other control characters that break layout.
+pub fn normalize_paste(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    if chars.peek() == Some(&'\u{FEFF}') {
+        chars.next();
+    }
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\r' => {
+                if chars.peek() == Some(&'\n') {
+                    chars.next();
+                }
+                out.push('\n');
+            }
+            '\n' | '\t' => out.push(ch),
+            '\u{2028}' | '\u{2029}' => out.push('\n'),
+            c if c.is_control() => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 pub fn from_str(text: &str) -> Lines {
     Lines::new(
         text.split('\n')
@@ -154,5 +181,13 @@ mod tests {
         let mut l = from_str("日本語");
         delete(&mut l, p(0, 1), p(0, 2));
         assert_eq!(to_string(&l), "日語");
+    }
+
+    #[test]
+    fn normalize_paste_keeps_tabs_and_strips_controls() {
+        assert_eq!(
+            normalize_paste("\u{FEFF}a\r\nb\rc\u{2028}d\t\u{0000}e"),
+            "a\nb\nc\nd\te"
+        );
     }
 }

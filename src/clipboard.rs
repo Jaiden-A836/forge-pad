@@ -43,7 +43,10 @@ impl Clipboard {
 
     pub fn get(&mut self) -> String {
         match self.system.as_mut().and_then(|c| c.get_text().ok()) {
-            Some(t) => t,
+            Some(t) => {
+                self.fallback = t.clone();
+                t
+            }
             None => self.fallback.clone(),
         }
     }
@@ -54,8 +57,14 @@ fn write_osc52(text: &str) {
     if text.len() > 100_000 {
         return;
     }
+    let payload = base64(text.as_bytes());
     let mut out = std::io::stdout();
-    let _ = write!(out, "\x1b]52;c;{}\x07", base64(text.as_bytes()));
+    // tmux needs a DCS wrapper or OSC 52 never reaches the outer terminal.
+    if std::env::var_os("TMUX").is_some() {
+        let _ = write!(out, "\x1bPtmux;\x1b\x1b]52;c;{payload}\x07\x1b\\");
+    } else {
+        let _ = write!(out, "\x1b]52;c;{payload}\x07");
+    }
     let _ = out.flush();
 }
 

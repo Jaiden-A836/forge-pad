@@ -22,6 +22,7 @@ Options: `--no-mouse` disables mouse capture (native terminal selection works ag
 | Select all | `Ctrl+A` |
 | Find | `Ctrl+F` (`Enter`/`F3` next, `Shift+Enter`/`Shift+F3` previous, `Alt+C` match case) |
 | Go to line | `Ctrl+G` |
+| Toggle rich highlighting | `Ctrl+L` |
 | Close tab / Quit | `Ctrl+W` / `Ctrl+Q` |
 | Next / previous tab | `Ctrl+PgDn` / `Ctrl+PgUp` |
 | Menu / Help | `F10` / `F1` |
@@ -35,7 +36,10 @@ Options: `--no-mouse` disables mouse capture (native terminal selection works ag
 - Refuses binary files and files over 64 MiB.
 - Saves atomically (temp file and rename), follows symlinks, keeps permissions, and warns if the file changed on disk.
 - Respects `NO_COLOR`; falls back to 256 and 16 colors when truecolor is unavailable.
-- Clipboard uses the system clipboard, with OSC 52 over SSH and an internal fallback.
+- Clipboard uses the system clipboard, with OSC 52 over SSH (tmux-aware) and an internal fallback.
+- Bracketed paste and clipboard paste keep tabs/newlines, normalize CRLF and Unicode line breaks, and drop control characters.
+- With soft wrap on, Up/Down move by visual wrap rows and keep a sticky screen column.
+- Markdown files get Obsidian-style live preview in the same buffer (`Ctrl+L` toggles live conceal vs source). Other known languages use syntect syntax highlighting when rich mode is on.
 
 ## Configuration
 
@@ -47,6 +51,7 @@ wrap = true
 line_numbers = true
 tab_width = 4
 mouse = true
+rich = true
 
 [theme]
 accent = "#D97839"

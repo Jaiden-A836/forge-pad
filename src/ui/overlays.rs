@@ -222,6 +222,7 @@ fn draw_help(f: &mut Frame, area: Rect) {
         ),
         ("F3 / Shift+F3", "Find next / previous"),
         ("Ctrl+G", "Go to line"),
+        ("Ctrl+L", "Toggle live markdown / syntax highlighting"),
         ("F10", "Menu bar"),
         (
             "Mouse",

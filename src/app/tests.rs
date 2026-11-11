@@ -183,6 +183,13 @@ fn bracketed_paste_inserts_multiline_text() {
 }
 
 #[test]
+fn external_paste_keeps_tabs_and_strips_controls() {
+    let mut app = app_with(&[]);
+    app.handle_event(Event::Paste("\u{FEFF}one\r\ntwo\r\n\tthree\u{0000}".into()));
+    assert_eq!(app.doc().text(), "one\ntwo\n\tthree");
+}
+
+#[test]
 fn find_selects_matches_and_cycles() {
     let mut app = app_with(&[]);
     type_text(&mut app, "foo bar foo\nbaz foo");
@@ -371,4 +378,69 @@ fn typing_a_root_path_replaces_the_open_prefill() {
         panic!("prompt closed");
     };
     assert_eq!(p.input.text, "/x");
+}
+
+#[test]
+fn ctrl_l_toggles_rich_for_markdown_and_keeps_paste_open() {
+    use crate::highlight::Language;
+    use crate::theme::{background, muted};
+
+    let d = temp_dir("rich-md");
+    let f = d.join("note.md");
+    fs::write(&f, "# Title\n- item\n").unwrap();
+    let mut app = app_with(std::slice::from_ref(&f));
+    assert_eq!(app.doc().language, Language::Markdown);
+    assert!(app.doc().live);
+    app.doc_mut().editor.cursor = Index2::new(1, 0);
+    app.doc_mut().refresh_highlights();
+    let hash = app
+        .doc()
+        .rich_highlights
+        .iter()
+        .find(|h| h.start == Index2::new(0, 0) && h.end == Index2::new(0, 1))
+        .expect("concealed heading chrome");
+    assert_eq!(hash.style.fg, Some(background()));
+
+    ctrl(&mut app, 'l');
+    assert!(!app.doc().live);
+    assert!(app.status.as_ref().is_some_and(|s| s.text == "source"));
+    let hash = app
+        .doc()
+        .rich_highlights
+        .iter()
+        .find(|h| h.start == Index2::new(0, 0) && h.end == Index2::new(0, 1))
+        .expect("visible heading chrome");
+    assert_eq!(hash.style.fg, Some(muted()));
+
+    app.handle_event(Event::Paste(" pasted".into()));
+    assert!(app.doc().text().contains("pasted"));
+    ctrl(&mut app, 'l');
+    assert!(app.doc().live);
+    assert!(
+        app.status
+            .as_ref()
+            .is_some_and(|s| s.text == "live preview")
+    );
+}
+
+#[test]
+fn open_rust_file_enables_syntect_without_panic() {
+    use crate::highlight::Language;
+    use edtui::SyntaxHighlighter;
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    let d = temp_dir("rich-rs");
+    let f = d.join("main.rs");
+    fs::write(&f, "fn main() {}\n").unwrap();
+    let mut app = app_with(std::slice::from_ref(&f));
+    assert_eq!(app.doc().language, Language::Code("rs"));
+    assert!(app.doc().live);
+    assert!(SyntaxHighlighter::new("base16-ocean-dark", "rs").is_ok());
+    let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
+    t.draw(|frame| crate::ui::draw(frame, &mut app)).unwrap();
+    ctrl(&mut app, 'l');
+    assert!(!app.doc().live);
+    assert!(app.status.as_ref().is_some_and(|s| s.text == "plain"));
+    t.draw(|frame| crate::ui::draw(frame, &mut app)).unwrap();
 }

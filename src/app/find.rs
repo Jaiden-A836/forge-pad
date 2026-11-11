@@ -84,6 +84,7 @@ impl App {
                 let doc = self.doc_mut();
                 doc.anchor = Some(m.start);
                 doc.editor.cursor = m.end();
+                doc.refresh_highlights();
             }
             None if query.is_empty() => {}
             None => self.error(format!("No matches for \"{query}\"")),

@@ -1,6 +1,6 @@
 //! Rendering. Reads application state and records mouse hit regions; never edits text.
 
-use edtui::{EditorTheme, EditorView, Highlight, Index2, LineNumbers};
+use edtui::{EditorTheme, EditorView, Highlight, Index2, LineNumbers, SyntaxHighlighter};
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
@@ -8,6 +8,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Widget};
 
 use crate::app::{App, Overlay, StatusKind};
+use crate::highlight::Language;
 use crate::search;
 use crate::theme::{
     accent, background, err, highlight_mod, muted, ok, surface, surface_raised, text_primary,
@@ -72,7 +73,7 @@ fn draw_editor(f: &mut Frame, app: &mut App, area: Rect) {
     } else {
         LineNumbers::None
     };
-    let highlights = if app.find.open && !app.find.input.text.is_empty() {
+    let mut highlights = if app.find.open && !app.find.input.text.is_empty() {
         let doc = app.doc();
         search::find_all(
             &doc.editor.lines,
@@ -88,6 +89,12 @@ fn draw_editor(f: &mut Frame, app: &mut App, area: Rect) {
         .collect()
     } else {
         Vec::new()
+    };
+    // Find matches first: edtui applies the first matching range.
+    highlights.extend(app.doc().rich_highlights.iter().cloned());
+    let syntax = match (app.doc().live, app.doc().language) {
+        (true, Language::Code(ext)) => SyntaxHighlighter::new("base16-ocean-dark", ext).ok(),
+        _ => None,
     };
     let cursor_free = matches!(app.overlay, Overlay::None) && !(app.find.open && app.find.focused);
     let doc = app.doc_mut();
@@ -109,6 +116,7 @@ fn draw_editor(f: &mut Frame, app: &mut App, area: Rect) {
         .tab_width(tab_width)
         .line_numbers(numbers)
         .theme(theme)
+        .syntax_highlighter(syntax)
         .render(area, f.buffer_mut());
     if doc.path.is_none()
         && !doc.modified

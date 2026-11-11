@@ -5,6 +5,7 @@ mod document;
 mod editing;
 mod encoding;
 mod fileio;
+mod highlight;
 mod keymap;
 mod search;
 mod terminal;

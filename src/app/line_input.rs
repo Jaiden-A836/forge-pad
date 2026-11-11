@@ -31,11 +31,11 @@ impl LineInput {
         self.cursor += 1;
     }
 
-    /// Inserts pasted text, flattening line breaks.
+    /// Inserts pasted text after clipboard hygiene, flattening line breaks.
     pub fn insert_str(&mut self, s: &str) {
-        for c in s
+        for c in crate::text_ops::normalize_paste(s)
             .chars()
-            .map(|c| if c == '\n' || c == '\r' { ' ' } else { c })
+            .map(|c| if c == '\n' { ' ' } else { c })
         {
             self.insert_char(c);
         }
@@ -83,7 +83,6 @@ impl LineInput {
         use ratatui::crossterm::event::{KeyCode, KeyModifiers};
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let alt = key.modifiers.contains(KeyModifiers::ALT);
-        let before = self.text.len();
         let was = self.text.clone();
         match key.code {
             KeyCode::Char('a') if ctrl => self.home(),
@@ -102,7 +101,6 @@ impl LineInput {
             KeyCode::End => self.end(),
             _ => {}
         }
-        let _ = before;
         self.text != was
     }
 }
@@ -127,7 +125,7 @@ mod tests {
     #[test]
     fn paste_flattens_newlines() {
         let mut i = LineInput::default();
-        i.insert_str("a\nb");
-        assert_eq!(i.text, "a b");
+        i.insert_str("a\r\nb\u{0000}c");
+        assert_eq!(i.text, "a bc");
     }
 }

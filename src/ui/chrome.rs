@@ -8,6 +8,7 @@ use ratatui::widgets::{Block, Paragraph};
 
 use super::{bar_style, selected_style, status_color};
 use crate::app::{App, Overlay, menu::MENUS};
+use crate::highlight::Language;
 use crate::theme::{accent, muted, text_primary, warn};
 
 /// Keeps the end of `s`, which is the informative part of a path.
@@ -137,6 +138,13 @@ pub(super) fn draw_status(f: &mut Frame, app: &App, area: Rect) {
     let doc = app.doc();
     let c = doc.cursor();
     let mut right = vec![format!("Ln {}, Col {}", c.row + 1, c.col + 1)];
+    right.push(match (doc.language, doc.live) {
+        (Language::Markdown, true) => "live".into(),
+        (Language::Markdown, false) => "raw".into(),
+        (Language::Code(ext), true) => ext.to_owned(),
+        (Language::Code(_), false) => "plain".into(),
+        (Language::Plain, _) => "text".into(),
+    });
     right.push(doc.encoding.name().to_owned());
     right.push(doc.line_ending.label().to_owned());
     if doc.modified {
@@ -181,6 +189,7 @@ pub(super) fn draw_hints(f: &mut Frame, area: Rect) {
         ("^O", "Open"),
         ("^S", "Save"),
         ("^F", "Find"),
+        ("^L", "Rich"),
         ("^Z", "Undo"),
         ("^Q", "Quit"),
         ("F10", "Menu"),

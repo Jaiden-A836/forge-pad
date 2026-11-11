@@ -182,7 +182,9 @@ impl App {
     // ---- documents ----------------------------------------------------------------
 
     fn push_untitled(&mut self) {
-        let doc = Document::untitled(self.next_untitled);
+        let mut doc = Document::untitled(self.next_untitled);
+        doc.live = self.cfg.editor.rich;
+        doc.refresh_highlights();
         self.next_untitled += 1;
         self.docs.push(doc);
         self.active = self.docs.len() - 1;
@@ -201,6 +203,8 @@ impl App {
             return Ok(());
         }
         let mut doc = Document::open(&canonical)?;
+        doc.live = self.cfg.editor.rich;
+        doc.refresh_highlights();
         if let Some(note) = doc.load_notice.take() {
             self.info(note);
         }
@@ -229,6 +233,7 @@ impl App {
         if index < self.docs.len() {
             self.active = index;
             self.find.refresh_origin(self.doc().cursor());
+            self.doc_mut().refresh_highlights();
         }
     }
 
@@ -318,7 +323,7 @@ impl App {
         match self.doc_mut().save_as(path) {
             Ok(converted) => {
                 if let Ok(c) = std::fs::canonicalize(path) {
-                    self.doc_mut().path = Some(c);
+                    self.doc_mut().set_path(c);
                 }
                 let title = self.doc().title();
                 self.info(if converted {

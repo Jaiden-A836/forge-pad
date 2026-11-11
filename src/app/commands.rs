@@ -1,6 +1,7 @@
 //! Execution of global commands.
 
 use super::{After, App, Overlay, PromptKind};
+use crate::highlight::Language;
 use crate::keymap::Command;
 
 impl App {
@@ -15,8 +16,14 @@ impl App {
             Command::SaveAs => self.open_prompt(PromptKind::SaveAs, After::Nothing),
             Command::Close => self.close_active(),
             Command::Quit => self.request_quit(),
-            Command::Undo => self.doc_mut().undo(),
-            Command::Redo => self.doc_mut().redo(),
+            Command::Undo => {
+                self.doc_mut().undo();
+                self.doc_mut().refresh_highlights();
+            }
+            Command::Redo => {
+                self.doc_mut().redo();
+                self.doc_mut().refresh_highlights();
+            }
             Command::Copy => self.copy_selection(),
             Command::Cut => self.cut_selection(),
             Command::Paste => self.paste_clipboard(),
@@ -34,7 +41,25 @@ impl App {
             }
             Command::Menu => self.open_menu(0),
             Command::Help => self.overlay = Overlay::Help,
+            Command::ToggleRich => self.toggle_rich(),
         }
+    }
+
+    pub fn toggle_rich(&mut self) {
+        let doc = self.doc_mut();
+        doc.live = !doc.live;
+        let language = doc.language;
+        let live = doc.live;
+        doc.refresh_highlights();
+        let msg = match (language, live) {
+            (Language::Markdown, true) => "live preview",
+            (Language::Markdown, false) => "source",
+            (Language::Code(_), true) => "syntax on",
+            (Language::Code(_), false) => "plain",
+            (Language::Plain, true) => "rich on",
+            (Language::Plain, false) => "rich off",
+        };
+        self.info(msg);
     }
 
     fn copy_selection(&mut self) {
@@ -52,6 +77,7 @@ impl App {
             Some(text) => {
                 self.clipboard.set(&text);
                 self.doc_mut().delete_selection();
+                self.doc_mut().refresh_highlights();
                 self.info("Cut");
             }
             None => self.info("Nothing selected"),
@@ -75,7 +101,10 @@ impl App {
                 self.find.input.insert_str(text);
                 self.find_update();
             }
-            Overlay::None => self.doc_mut().insert_text(text),
+            Overlay::None => {
+                self.doc_mut().insert_text(text);
+                self.doc_mut().refresh_highlights();
+            }
             _ => {}
         }
     }

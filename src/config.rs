@@ -19,6 +19,8 @@ pub struct Editor {
     pub tab_width: usize,
     /// Capture the mouse for clicking and dragging. Off leaves selection to the terminal.
     pub mouse: bool,
+    /// Live markdown preview / syntect syntax highlighting when on.
+    pub rich: bool,
 }
 
 impl Default for Editor {
@@ -28,6 +30,7 @@ impl Default for Editor {
             line_numbers: true,
             tab_width: 4,
             mouse: true,
+            rich: true,
         }
     }
 }

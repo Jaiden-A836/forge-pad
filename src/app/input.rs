@@ -27,8 +27,13 @@ impl App {
         }
         self.find.focused = false;
         let handler = &mut self.handler;
-        if self.docs[self.active].handle_key(handler, key) {
+        let live = self.docs[self.active].live;
+        let changed = self.docs[self.active].handle_key(handler, key);
+        if changed {
             self.find.refresh_origin(self.docs[self.active].cursor());
+        }
+        if changed || live {
+            self.docs[self.active].refresh_highlights();
         }
     }
 
@@ -47,6 +52,9 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => self.left_press(pos),
             MouseEventKind::Drag(MouseButton::Left) => {
                 self.doc_mut().mouse_drag(m.column, m.row);
+                if self.doc().live {
+                    self.doc_mut().refresh_highlights();
+                }
             }
             MouseEventKind::Up(MouseButton::Left) => self.doc_mut().mouse_release(),
             MouseEventKind::ScrollDown if self.hits.editor.contains(pos) => {
@@ -83,6 +91,9 @@ impl App {
             _ => {}
         }
         self.find.refresh_origin(self.doc().cursor());
+        if self.doc().live {
+            self.doc_mut().refresh_highlights();
+        }
     }
 
     fn menu_mouse(&mut self, m: MouseEvent, pos: Position) {

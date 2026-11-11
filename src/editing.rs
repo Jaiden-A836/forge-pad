@@ -149,6 +149,7 @@ impl Document {
         let Some(pos) = self.editor.index_at_screen(col, row) else {
             return false;
         };
+        self.editor.clear_preferred_visual_col();
         self.editor.cursor = pos;
         self.anchor = Some(pos);
         true
@@ -309,5 +310,22 @@ mod tests {
         type_str(&mut d, &mut h, "x");
         d.redo();
         assert_eq!(d.text(), "x");
+    }
+
+    #[test]
+    fn soft_wrap_up_down_moves_by_visual_row() {
+        use ratatui::layout::Rect;
+
+        let mut d = Document::untitled(1);
+        let mut h = new_handler();
+        // 20 chars; wrap width 10 → two visual rows on one logical line.
+        type_str(&mut d, &mut h, "abcdefghijABCDEFGHIJ");
+        d.editor.set_view_geometry(Rect::new(0, 0, 10, 5), true, 4);
+        d.editor.cursor = Index2::new(0, 15);
+        d.handle_key(&mut h, key(KeyCode::Up, KeyModifiers::NONE));
+        assert_eq!(d.cursor().row, 0);
+        assert!(d.cursor().col < 10, "col {}", d.cursor().col);
+        d.handle_key(&mut h, key(KeyCode::Down, KeyModifiers::NONE));
+        assert!(d.cursor().col >= 10, "col {}", d.cursor().col);
     }
 }

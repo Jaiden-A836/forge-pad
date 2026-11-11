@@ -24,6 +24,7 @@ pub enum Command {
     PreviousDocument,
     Menu,
     Help,
+    ToggleRich,
 }
 
 /// Maps a key to a command. Terminals without the kitty keyboard protocol cannot tell
@@ -56,6 +57,7 @@ pub fn command_for(key: &KeyEvent) -> Option<Command> {
             'a' => SelectAll,
             'f' => Find,
             'g' => GotoLine,
+            'l' => ToggleRich,
             _ => return None,
         }),
         KeyCode::Char('.') if alt => Some(NextDocument),
@@ -101,6 +103,7 @@ mod tests {
             ('a', c, Command::SelectAll),
             ('f', c, Command::Find),
             ('q', c, Command::Quit),
+            ('l', c, Command::ToggleRich),
         ];
         for (ch, m, want) in table {
             assert_eq!(command_for(&k(KeyCode::Char(ch), m)), Some(want), "{ch}");

@@ -6,11 +6,12 @@ use std::time::SystemTime;
 
 use anyhow::{Context, Result};
 use edtui::clipboard::InternalClipboard;
-use edtui::{EditorMode, EditorState, Index2, Lines, Selection};
+use edtui::{EditorMode, EditorState, Highlight, Index2, Lines, Selection};
 use encoding_rs::{Encoding, UTF_8};
 
 use crate::encoding::{self, LineEnding};
 use crate::fileio;
+use crate::highlight::{self, Language};
 use crate::text_ops;
 
 pub struct Document {
@@ -36,6 +37,11 @@ pub struct Document {
     pub quit_discard: bool,
     /// Last character typed in the current run of typing; the run is one undo step.
     pub(crate) typing_run: Option<char>,
+    /// Live markdown conceal / syntect on for known languages.
+    pub live: bool,
+    pub language: Language,
+    /// Markdown rich styles recomputed by [`Self::refresh_highlights`].
+    pub rich_highlights: Vec<Highlight>,
 }
 
 fn fingerprint(lines: &Lines) -> u64 {
@@ -61,7 +67,7 @@ impl Document {
     pub fn untitled(number: usize) -> Document {
         let lines = text_ops::from_str("");
         let fp = fingerprint(&lines);
-        Document {
+        let mut doc = Document {
             path: None,
             untitled: number,
             editor: new_editor(lines),
@@ -77,7 +83,12 @@ impl Document {
             load_notice: None,
             quit_discard: false,
             typing_run: None,
-        }
+            live: true,
+            language: Language::Plain,
+            rich_highlights: Vec::new(),
+        };
+        doc.refresh_highlights();
+        doc
     }
 
     /// Opens an existing file. A path that does not exist yet becomes an empty document that
@@ -89,7 +100,7 @@ impl Document {
                 .is_none_or(|p| p.as_os_str().is_empty() || p.is_dir())
         {
             let mut doc = Document::untitled(0);
-            doc.path = Some(path.to_path_buf());
+            doc.set_path(path.to_path_buf());
             doc.load_notice = Some("new file".into());
             return Ok(doc);
         }
@@ -105,7 +116,7 @@ impl Document {
                 decoded.line_ending.label()
             ));
         }
-        Ok(Document {
+        let mut doc = Document {
             path: Some(path.to_path_buf()),
             untitled: 0,
             editor: new_editor(lines),
@@ -121,7 +132,29 @@ impl Document {
             load_notice: notice,
             quit_discard: false,
             typing_run: None,
-        })
+            live: true,
+            language: highlight::detect(Some(path)),
+            rich_highlights: Vec::new(),
+        };
+        doc.refresh_highlights();
+        Ok(doc)
+    }
+
+    /// Updates path-derived language and refreshes rich highlights.
+    pub fn set_path(&mut self, path: PathBuf) {
+        self.path = Some(path);
+        self.language = highlight::detect(self.path.as_deref());
+        self.refresh_highlights();
+    }
+
+    /// Recomputes [`Self::rich_highlights`] from the buffer, language, and live flag.
+    pub fn refresh_highlights(&mut self) {
+        self.rich_highlights = highlight::compute(
+            self.language,
+            self.live,
+            &self.editor.lines,
+            self.editor.cursor.row,
+        );
     }
 
     pub fn title(&self) -> String {
@@ -178,7 +211,7 @@ impl Document {
 
     fn write(&mut self, path: &Path, bytes: &[u8]) -> Result<()> {
         fileio::write_atomic(path, bytes).with_context(|| format!("saving {}", path.display()))?;
-        self.path = Some(path.to_path_buf());
+        self.set_path(path.to_path_buf());
         self.saved_fingerprint = fingerprint(&self.editor.lines);
         self.modified = false;
         self.disk_mtime = fileio::modified_time(path);
@@ -230,12 +263,14 @@ impl Document {
     }
 
     pub fn select_all(&mut self) {
+        self.editor.clear_preferred_visual_col();
         self.anchor = Some(Index2::new(0, 0));
         self.editor.cursor = text_ops::end_of_text(&self.editor.lines);
     }
 
     /// Selects the word under `pos` (or the whitespace/symbol run if not on a word).
     pub fn select_word_at(&mut self, pos: Index2) {
+        self.editor.clear_preferred_visual_col();
         let pos = text_ops::clamp(&self.editor.lines, pos);
         let line = text_ops::row(&self.editor.lines, pos.row);
         if line.is_empty() {
@@ -263,6 +298,7 @@ impl Document {
     }
 
     pub fn select_line(&mut self, row: usize) {
+        self.editor.clear_preferred_visual_col();
         let row = row.min(text_ops::last_row(&self.editor.lines));
         self.anchor = Some(Index2::new(row, 0));
         self.editor.cursor = if row < text_ops::last_row(&self.editor.lines) {
@@ -306,7 +342,7 @@ impl Document {
     /// Replaces the selection (if any) with `text`, as one undo step.
     pub fn insert_text(&mut self, text: &str) {
         self.typing_run = None;
-        let text = text.replace("\r\n", "\n").replace('\r', "\n");
+        let text = text_ops::normalize_paste(text);
         if text.is_empty() {
             return;
         }
@@ -339,6 +375,7 @@ impl Document {
 
     /// Moves the cursor to a 1-based line number.
     pub fn goto_line(&mut self, line: usize) {
+        self.editor.clear_preferred_visual_col();
         let row = line
             .saturating_sub(1)
             .min(text_ops::last_row(&self.editor.lines));

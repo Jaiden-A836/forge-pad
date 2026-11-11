@@ -56,6 +56,14 @@ pub const MENUS: &[Menu] = &[
         ],
     },
     Menu {
+        title: "View",
+        items: &[item(
+            "Toggle Rich Highlighting",
+            "Ctrl+L",
+            Command::ToggleRich,
+        )],
+    },
+    Menu {
         title: "Help",
         items: &[item("Keyboard Shortcuts", "F1", Command::Help)],
     },

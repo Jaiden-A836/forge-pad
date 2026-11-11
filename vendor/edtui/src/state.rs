@@ -101,6 +101,23 @@ impl EditorState {
         }
     }
 
+    /// Clears sticky visual-column memory used by soft-wrap Up/Down.
+    pub fn clear_preferred_visual_col(&mut self) {
+        self.view.preferred_visual_col = None;
+    }
+
+    /// Sets wrap/viewport geometry used by soft-wrap motion (normally filled during render).
+    pub fn set_view_geometry(
+        &mut self,
+        area: impl Into<ratatui_core::layout::Rect>,
+        wrap: bool,
+        tab_width: usize,
+    ) {
+        self.view.set_screen_area(area);
+        self.view.wrap = wrap;
+        self.view.tab_width = tab_width.max(1);
+    }
+
     /// Execute an action on the editor state
     /// # Example
     ///

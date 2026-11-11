@@ -82,7 +82,10 @@ impl App {
             }
             PromptKind::SaveAs => self.submit_save_as(text, after),
             PromptKind::GotoLine => match text.trim().parse::<usize>() {
-                Ok(n) if n > 0 => self.doc_mut().goto_line(n),
+                Ok(n) if n > 0 => {
+                    self.doc_mut().goto_line(n);
+                    self.doc_mut().refresh_highlights();
+                }
                 _ => self.error("Enter a line number"),
             },
         }

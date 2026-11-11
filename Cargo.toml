@@ -20,7 +20,7 @@ arboard = { version = "3", default-features = false, features = ["wayland-data-c
 clap = { version = "4", features = ["derive"] }
 dirs = "7"
 encoding_rs = "0.8"
-edtui = { package = "edtui-tnotes", version = "0.11.7", path = "vendor/edtui", default-features = false, features = ["mouse-support", "arboard"] }
+edtui = { package = "edtui-tnotes", version = "0.11.7", path = "vendor/edtui", default-features = false, features = ["mouse-support", "arboard", "syntax-highlighting"] }
 ratatui = "0.30"
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"
