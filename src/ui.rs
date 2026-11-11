@@ -88,7 +88,6 @@ pub fn draw(f: &mut Frame, app: &mut App) {
 }
 
 fn draw_editor(f: &mut Frame, app: &mut App, area: Rect) {
-    app.hits.editor = area;
     let wrap = app.cfg.editor.wrap;
     let tab_width = app.cfg.editor.tab_width;
     let numbers = if app.cfg.editor.line_numbers {
@@ -96,6 +95,18 @@ fn draw_editor(f: &mut Frame, app: &mut App, area: Rect) {
     } else {
         LineNumbers::None
     };
+    let gutter = if app.cfg.editor.line_numbers {
+        (app.doc().editor.lines.len().max(1).to_string().len() + 1) as u16
+    } else {
+        0
+    };
+    // Hit target is the text column only so clicks on the gutter don't move the caret.
+    app.hits.editor = Rect::new(
+        area.x + gutter,
+        area.y,
+        area.width.saturating_sub(gutter),
+        area.height,
+    );
     let mut highlights = if app.find.open && !app.find.input.text.is_empty() {
         let doc = app.doc();
         search::find_all(
@@ -119,21 +130,25 @@ fn draw_editor(f: &mut Frame, app: &mut App, area: Rect) {
         (true, Language::Code(ext)) => SyntaxHighlighter::new("base16-ocean-dark", ext).ok(),
         _ => None,
     };
+    // Match notes-rs: paint a drawn accent cursor; hide it while chrome has focus.
     let cursor_free = matches!(app.overlay, Overlay::None) && !(app.find.open && app.find.focused);
+    let cursor = if cursor_free {
+        emphasis_style()
+    } else {
+        Style::reset()
+    };
     let doc = app.doc_mut();
     doc.sync_selection_for_render();
     doc.editor.set_highlights(highlights);
     let theme = EditorTheme::default()
         .base(Style::new().fg(text_primary()).bg(background()))
+        .cursor_style(cursor)
         .selection_style(
             Style::new()
                 .bg(surface_raised())
-                .fg(text_primary())
                 .add_modifier(highlight_mod()),
         )
-        .cursor_style(emphasis_style())
         .line_numbers_style(Style::new().fg(muted()).bg(background()))
-        .hide_cursor()
         .hide_status_line();
     EditorView::new(&mut doc.editor)
         .wrap(wrap)
@@ -148,12 +163,6 @@ fn draw_editor(f: &mut Frame, app: &mut App, area: Rect) {
         && doc.editor.lines.len_col(0).unwrap_or(0) == 0
     {
         draw_empty_hint(f, area);
-    }
-    if cursor_free
-        && let Some(pos) = doc.editor.cursor_screen_position()
-        && area.contains(pos)
-    {
-        f.set_cursor_position(pos);
     }
 }
 
