@@ -716,7 +716,7 @@ dependencies = [
  "dirs",
  "edtui-tnotes",
  "encoding_rs",
- "forge-tui",
+ "forge-ui",
  "libc",
  "ratatui",
  "serde",
@@ -725,7 +725,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "forge-tui"
+name = "forge-ui"
 version = "0.1.0"
 dependencies = [
  "ratatui",
