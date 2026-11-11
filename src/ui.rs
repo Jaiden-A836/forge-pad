@@ -95,17 +95,33 @@ fn draw_editor(f: &mut Frame, app: &mut App, area: Rect) {
     } else {
         LineNumbers::None
     };
+    // Side inset so the gutter can sit left of the prose column (same idea as notes-rs).
+    const PAD: u16 = 2;
+    let pad = if area.width > PAD * 2 + 8 { PAD } else { 0 };
+    let full = Rect::new(
+        area.x + pad,
+        area.y,
+        area.width.saturating_sub(pad.saturating_mul(2)),
+        area.height,
+    );
     let gutter = if app.cfg.editor.line_numbers {
         (app.doc().editor.lines.len().max(1).to_string().len() + 1) as u16
     } else {
         0
     };
+    let start_x = full.x.saturating_sub(gutter).max(area.x);
+    let editor_area = Rect::new(
+        start_x,
+        full.y,
+        (full.x + full.width).saturating_sub(start_x),
+        full.height,
+    );
     // Hit target is the text column only so clicks on the gutter don't move the caret.
     app.hits.editor = Rect::new(
-        area.x + gutter,
-        area.y,
-        area.width.saturating_sub(gutter),
-        area.height,
+        start_x + gutter,
+        editor_area.y,
+        editor_area.width.saturating_sub(gutter),
+        editor_area.height,
     );
     let mut highlights = if app.find.open && !app.find.input.text.is_empty() {
         let doc = app.doc();
@@ -156,13 +172,13 @@ fn draw_editor(f: &mut Frame, app: &mut App, area: Rect) {
         .line_numbers(numbers)
         .theme(theme)
         .syntax_highlighter(syntax)
-        .render(area, f.buffer_mut());
+        .render(editor_area, f.buffer_mut());
     if doc.path.is_none()
         && !doc.modified
         && doc.editor.lines.len() == 1
         && doc.editor.lines.len_col(0).unwrap_or(0) == 0
     {
-        draw_empty_hint(f, area);
+        draw_empty_hint(f, app.hits.editor);
     }
 }
 
