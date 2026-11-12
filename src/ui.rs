@@ -11,8 +11,8 @@ use crate::app::{App, Overlay, StatusKind};
 use crate::highlight::Language;
 use crate::search;
 use crate::theme::{
-    accent, background, border, emphasis_style, err, highlight_mod, muted, ok, surface,
-    surface_raised, text_primary,
+    accent, background, border, emphasis_style, err, highlight_mod, muted, ok, surface_raised,
+    text_primary,
 };
 
 mod chrome;
@@ -23,35 +23,9 @@ const MAX_HIGHLIGHTS: usize = 2000;
 const MIN_WIDTH: u16 = 24;
 const MIN_HEIGHT: u16 = 6;
 
-pub(crate) fn bar_style() -> Style {
-    Style::new().fg(text_primary()).bg(surface())
-}
-
-pub(crate) fn dim_style() -> Style {
-    Style::new().fg(muted()).bg(surface())
-}
-
-pub(crate) fn selected_style() -> Style {
-    Style::new()
-        .fg(text_primary())
-        .bg(surface_raised())
-        .add_modifier(highlight_mod() | Modifier::BOLD)
-}
-
-pub(crate) fn marker_style() -> Style {
-    Style::new().fg(accent()).bg(surface_raised())
-}
-
-pub(crate) fn chip_style() -> Style {
-    Style::new()
-        .fg(background())
-        .bg(accent())
-        .add_modifier(Modifier::BOLD)
-}
-
-pub(crate) fn soft_chip_style() -> Style {
-    Style::new().fg(accent()).bg(surface_raised())
-}
+pub(crate) use forge_ui::chrome::{
+    bar_style, chip_style, dim_backdrop, dim_style, marker_style, selected_style, soft_chip_style,
+};
 
 pub fn draw(f: &mut Frame, app: &mut App) {
     let area = f.area();
@@ -104,25 +78,15 @@ fn draw_editor(f: &mut Frame, app: &mut App, area: Rect) {
         area.width.saturating_sub(pad.saturating_mul(2)),
         area.height,
     );
-    let gutter = if app.cfg.editor.line_numbers {
-        (app.doc().editor.lines.len().max(1).to_string().len() + 1) as u16
-    } else {
-        0
-    };
-    let start_x = full.x.saturating_sub(gutter).max(area.x);
-    let editor_area = Rect::new(
-        start_x,
-        full.y,
-        (full.x + full.width).saturating_sub(start_x),
-        full.height,
+    let parked = forge_ui::editor::park_gutter(
+        full,
+        area,
+        app.doc().editor.lines.len(),
+        app.cfg.editor.line_numbers,
     );
+    let editor_area = parked.render;
     // Hit target is the text column only so clicks on the gutter don't move the caret.
-    app.hits.editor = Rect::new(
-        start_x + gutter,
-        editor_area.y,
-        editor_area.width.saturating_sub(gutter),
-        editor_area.height,
-    );
+    app.hits.editor = parked.text_hit;
     let mut highlights = if app.find.open && !app.find.input.text.is_empty() {
         let doc = app.doc();
         search::find_all(
@@ -204,19 +168,6 @@ pub(crate) fn centered(area: Rect, w: u16, h: u16) -> Rect {
 pub(crate) fn clear_box(f: &mut Frame, rect: Rect) {
     f.render_widget(Clear, rect);
     f.render_widget(Block::new().style(bar_style()), rect);
-}
-
-/// Dim the area behind a modal so focus stays on the dialog.
-pub(crate) fn dim_backdrop(f: &mut Frame, area: Rect) {
-    f.render_widget(
-        Block::new().style(
-            Style::new()
-                .fg(muted())
-                .bg(background())
-                .add_modifier(Modifier::DIM),
-        ),
-        area,
-    );
 }
 
 pub(crate) fn overlay_block(title: &str, bottom: &str) -> Block<'static> {

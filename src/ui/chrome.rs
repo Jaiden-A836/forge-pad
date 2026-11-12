@@ -125,24 +125,8 @@ pub(super) fn draw_tabs(f: &mut Frame, app: &mut App, area: Rect) {
 
     let n = items.len();
     let widths: Vec<usize> = items.iter().map(|(_, w)| *w).collect();
-    let sum = |a: usize, b: usize| widths[a..=b].iter().sum::<usize>();
-    let fit_window = |avail: usize| -> (usize, usize) {
-        let mut start = 0;
-        while start < app.active && sum(start, app.active) > avail {
-            start += 1;
-        }
-        let mut end = app.active;
-        while end + 1 < n && sum(start, end + 1) <= avail {
-            end += 1;
-        }
-        (start, end)
-    };
     let avail = width.saturating_sub(plus.len());
-    let (mut start, mut end) = fit_window(avail);
-    let clipped = start > 0 || end + 1 < n;
-    if clipped {
-        (start, end) = fit_window(avail.saturating_sub(2));
-    }
+    let (start, end, _) = forge_ui::tabs::window_with_chevrons(app.active, &widths, avail);
 
     let mut spans: Vec<Span> = Vec::new();
     let mut x = area.x;
@@ -159,7 +143,7 @@ pub(super) fn draw_tabs(f: &mut Frame, app: &mut App, area: Rect) {
         let rect = Rect::new(x, area.y, w as u16, 1);
         if i == app.active {
             // " × " sits before the trailing gap space.
-            app.hits.tab_close = Rect::new(x + w as u16 - 4, area.y, 3, 1);
+            app.hits.tab_close = forge_ui::tabs::active_close_rect(rect, w);
             app.hits
                 .tabs
                 .push((i, Rect::new(x, area.y, (w as u16).saturating_sub(4), 1)));

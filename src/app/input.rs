@@ -1,6 +1,7 @@
 //! Routing of key, paste and mouse events.
 
-use forge_ui::scroll::{tab_strip_delta, vertical_wheel_delta};
+use forge_ui::hit::{contains, index_at, option_at};
+use forge_ui::scroll::{tab_strip_delta, tab_strip_navigate, vertical_wheel_delta};
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind,
 };
@@ -78,16 +79,14 @@ impl App {
 
     /// Horizontal scroll over the tab strip: overflow jump when clipped, else prev/next.
     fn scroll_tabs(&mut self, dir: isize) {
-        if dir > 0 {
-            if let Some((i, _)) = self.hits.tab_overflow_right {
-                self.switch_to(i);
-            } else if !self.docs.is_empty() {
-                self.switch_to((self.active + 1) % self.docs.len());
-            }
-        } else if let Some((i, _)) = self.hits.tab_overflow_left {
+        if let Some(i) = tab_strip_navigate(
+            dir,
+            self.hits.tab_overflow_left.map(|(i, _)| i),
+            self.hits.tab_overflow_right.map(|(i, _)| i),
+            self.docs.len(),
+            self.active,
+        ) {
             self.switch_to(i);
-        } else if !self.docs.is_empty() {
-            self.switch_to((self.active + self.docs.len() - 1) % self.docs.len());
         }
     }
 
@@ -97,27 +96,23 @@ impl App {
             self.open_menu(i);
             return;
         }
-        if !self.hits.tab_close.is_empty() && self.hits.tab_close.contains(pos) {
+        if contains(self.hits.tab_close, pos) {
             self.close_document(self.active);
             return;
         }
-        if !self.hits.tab_new.is_empty() && self.hits.tab_new.contains(pos) {
+        if contains(self.hits.tab_new, pos) {
             self.run_command(Command::New);
             return;
         }
-        if let Some(&(i, r)) = self.hits.tab_overflow_left.as_ref()
-            && r.contains(pos)
-        {
+        if let Some(i) = option_at(self.hits.tab_overflow_left, pos) {
             self.switch_to(i);
             return;
         }
-        if let Some(&(i, r)) = self.hits.tab_overflow_right.as_ref()
-            && r.contains(pos)
-        {
+        if let Some(i) = option_at(self.hits.tab_overflow_right, pos) {
             self.switch_to(i);
             return;
         }
-        if let Some(&(i, _)) = self.hits.tabs.iter().find(|(_, r)| r.contains(pos)) {
+        if let Some(i) = index_at(&self.hits.tabs, pos) {
             self.switch_to(i);
             return;
         }
