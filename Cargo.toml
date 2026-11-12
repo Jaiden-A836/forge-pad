@@ -14,7 +14,7 @@ categories = ["command-line-utilities", "text-editors"]
 rust-version = "1.98"
 
 [dependencies]
-forge-ui = { git = "https://github.com/Jaiden-A836/forge-ui", rev = "e0170439ea095b980a7217e2b79cf195656fe4ba" }
+forge-ui = { git = "https://github.com/Jaiden-A836/forge-ui", rev = "ad00a3474bbf92814543e89debf27dc5a34dadd0" }
 anyhow = "1"
 chardetng = "0.1"
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
@@ -34,3 +34,4 @@ libc = "0.2"
 lto = true
 codegen-units = 1
 strip = true
+

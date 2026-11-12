@@ -7,9 +7,6 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use crate::document::Document;
 use crate::text_ops;
 
-/// Lines moved per mouse-wheel notch.
-const WHEEL_LINES: usize = 3;
-
 pub fn new_handler() -> EditorEventHandler {
     EditorEventHandler::emacs_mode()
 }
@@ -165,18 +162,6 @@ impl Document {
         if self.anchor == Some(self.editor.cursor) {
             self.anchor = None;
         }
-    }
-
-    pub fn wheel(&mut self, down: bool) {
-        let last = text_ops::last_row(&self.editor.lines);
-        let c = self.editor.cursor;
-        let row = if down {
-            (c.row + WHEEL_LINES).min(last)
-        } else {
-            c.row.saturating_sub(WHEEL_LINES)
-        };
-        self.editor.cursor =
-            Index2::new(row, c.col.min(text_ops::row_len(&self.editor.lines, row)));
     }
 }
 

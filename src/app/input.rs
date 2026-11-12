@@ -1,7 +1,8 @@
 //! Routing of key, paste and mouse events.
 
+use forge_ui::scroll::{tab_strip_delta, vertical_wheel_delta};
 use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+    Event, KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Position;
 
@@ -61,31 +62,15 @@ impl App {
                 }
             }
             MouseEventKind::Up(MouseButton::Left) => self.doc_mut().mouse_release(),
-            // Horizontal scroll (trackpad / tilt wheel) over the tab strip.
-            MouseEventKind::ScrollRight if self.hits.tabs_bar.contains(pos) => {
-                self.scroll_tabs(1);
-            }
-            MouseEventKind::ScrollLeft if self.hits.tabs_bar.contains(pos) => {
-                self.scroll_tabs(-1);
-            }
-            // Shift+vertical wheel is the usual mouse stand-in for horizontal scroll.
-            MouseEventKind::ScrollDown
-                if self.hits.tabs_bar.contains(pos)
-                    && m.modifiers.contains(KeyModifiers::SHIFT) =>
+            kind if self.hits.tabs_bar.contains(pos)
+                && let Some(dir) = tab_strip_delta(kind, m.modifiers) =>
             {
-                self.scroll_tabs(1);
+                self.scroll_tabs(dir);
             }
-            MouseEventKind::ScrollUp
-                if self.hits.tabs_bar.contains(pos)
-                    && m.modifiers.contains(KeyModifiers::SHIFT) =>
-            {
-                self.scroll_tabs(-1);
-            }
-            MouseEventKind::ScrollDown if self.hits.editor.contains(pos) => {
-                self.doc_mut().wheel(true);
-            }
-            MouseEventKind::ScrollUp if self.hits.editor.contains(pos) => {
-                self.doc_mut().wheel(false);
+            // Viewport scroll via edtui (notes-rs style): move the view, not the caret.
+            kind if self.hits.editor.contains(pos) && vertical_wheel_delta(kind).is_some() => {
+                let handler = &mut self.handler;
+                handler.on_event(Event::Mouse(m), &mut self.docs[self.active].editor);
             }
             _ => {}
         }

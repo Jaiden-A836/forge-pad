@@ -30,6 +30,10 @@ pub(crate) struct ViewState {
     pub(crate) cursor_screen_position: Option<Position>,
     /// Whether the editor is in single-line mode (blocks newline insertion).
     pub(crate) single_line: bool,
+    /// Wheel scrolling moved the viewport away from the cursor. Stays set until the cursor moves.
+    pub(crate) detach_scroll: bool,
+    /// Cursor position captured when wheel scrolling started.
+    pub(crate) detach_cursor: Option<(usize, usize)>,
     /// Preferred screen column for visual-line up/down (sticky across short wrap rows).
     pub(crate) preferred_visual_col: Option<usize>,
 }
@@ -45,6 +49,8 @@ impl Default for ViewState {
             line_numbers: LineNumbers::None,
             cursor_screen_position: None,
             single_line: false,
+            detach_scroll: false,
+            detach_cursor: None,
             preferred_visual_col: None,
         }
     }
